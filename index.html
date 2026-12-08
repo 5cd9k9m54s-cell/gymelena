@@ -421,7 +421,6 @@
     <span class="badge-save" id="saveStatus">Autoguardado activo</span>
   </div>
   <div class="header-actions">
-    <button class="btn" onclick="loadSampleData()">Cargar ejemplo mensual</button>
     <button class="btn" onclick="exportJSON()">Exportar JSON</button>
     <button class="btn" onclick="document.getElementById('importFile').click()">Importar JSON</button>
     <input type="file" id="importFile" accept=".json" class="hidden" onchange="importJSON(event)" />
@@ -540,6 +539,21 @@ window.addEventListener("error", function(ev) {
         </table>
       </div>
     </div>
+
+    <div class="card" style="margin-bottom:20px;">
+      <h3>Progresión Semana a Semana en el Mes (S1 → S2 → S3 → S4)</h3>
+      <table class="table-clean">
+        <thead>
+          <tr>
+            <th>Semana</th>
+            <th>Series Completadas</th>
+            <th>Volumen Total</th>
+            <th>Variación vs Semana Anterior</th>
+          </tr>
+        </thead>
+        <tbody id="weeklyProgressionBody"></tbody>
+      </table>
+    </div>
   </section>
 
   <!-- TAB: RUTINA -->
@@ -550,6 +564,7 @@ window.addEventListener("error", function(ev) {
       <button class="pill" data-week="3" onclick="selectWeek(3)">Semana 3</button>
       <button class="pill" data-week="4" onclick="selectWeek(4)">Semana 4</button>
       <button class="btn" style="margin-left:auto;" onclick="copyPreviousWeek()">Copiar semana anterior</button>
+      <button class="btn btn-primary" onclick="applyWeeklyStepProgression()">Aplicar +2.5 kg desde semana anterior</button>
     </div>
     <div class="routine-grid" id="routineContainer"></div>
   </section>
@@ -919,12 +934,152 @@ function switchTab(tab) {
   ["dashboard", "rutina", "ejercicios", "cuerpo"].forEach(id => {
     document.getElementById("tab-" + id).classList.toggle("hidden", id !== tab);
   });
-  renderAll();
+  function renderWeeklyProgression(mData) {
+  const tbody = document.getElementById("weeklyProgressionBody");
+  if (!tbody) return;
+  const rows = [];
+  let prevVol = null;
+
+  for (let w = 1; w <= 4; w++) {
+    let wSets = 0;
+    let wVol = 0;
+    DAY_TEMPLATES.forEach(d => {
+      const slots = mData.weeks[w][d.id] || [];
+      slots.forEach(s => {
+        const sets = Number(s.sets) || 0;
+        const reps = Number(s.reps) || 0;
+        const weight = Number(s.weight) || 0;
+        if (s.done) {
+          wSets += sets;
+          wVol += sets * reps * weight;
+        }
+      });
+    });
+
+    let deltaHtml = `<span style="color:var(--muted);">Base inicial</span>`;
+    if (prevVol !== null) {
+      const diff = wVol - prevVol;
+      if (diff > 0) {
+        deltaHtml = `<span class="delta-pos">+${diff.toLocaleString("es-ES")} kg</span>`;
+      } else if (diff < 0) {
+        deltaHtml = `<span class="delta-neg">${diff.toLocaleString("es-ES")} kg</span>`;
+      } else {
+        deltaHtml = `<span style="color:var(--muted);">0 kg</span>`;
+      }
+    }
+    prevVol = wVol;
+
+    rows.push(`
+      <tr>
+        <td><strong>Semana ${w}</strong></td>
+        <td>${wSets} series</td>
+        <td>${wVol.toLocaleString("es-ES")} kg</td>
+        <td>${deltaHtml}</td>
+      </tr>
+    `);
+  }
+
+  tbody.innerHTML = rows.join("");
+}
+
+function applyWeeklyStepProgression() {
+  if (activeWeek === 1) {
+    alert("Estás en la Semana 1. Selecciona Semana 2, 3 o 4 para avanzar desde la semana anterior.");
+    return;
+  }
+  const mData = ensureMonthData(getMonthKey());
+  const prev = mData.weeks[activeWeek - 1];
+  const curr = JSON.parse(JSON.stringify(prev));
+  Object.keys(curr).forEach(dayId => {
+    curr[dayId].forEach(s => {
+      s.done = false;
+      const baseW = Number(s.weight) || 0;
+      if (baseW > 0) {
+        s.weight = Number((baseW + 2.5).toFixed(1));
+      }
+    });
+  });
+  mData.weeks[activeWeek] = curr;
+  saveState();
+  renderRoutine();
+}
+
+renderAll();
 }
 
 function changeMonth(delta) {
   currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + delta, 1);
-  renderAll();
+  function renderWeeklyProgression(mData) {
+  const tbody = document.getElementById("weeklyProgressionBody");
+  if (!tbody) return;
+  const rows = [];
+  let prevVol = null;
+
+  for (let w = 1; w <= 4; w++) {
+    let wSets = 0;
+    let wVol = 0;
+    DAY_TEMPLATES.forEach(d => {
+      const slots = mData.weeks[w][d.id] || [];
+      slots.forEach(s => {
+        const sets = Number(s.sets) || 0;
+        const reps = Number(s.reps) || 0;
+        const weight = Number(s.weight) || 0;
+        if (s.done) {
+          wSets += sets;
+          wVol += sets * reps * weight;
+        }
+      });
+    });
+
+    let deltaHtml = `<span style="color:var(--muted);">Base inicial</span>`;
+    if (prevVol !== null) {
+      const diff = wVol - prevVol;
+      if (diff > 0) {
+        deltaHtml = `<span class="delta-pos">+${diff.toLocaleString("es-ES")} kg</span>`;
+      } else if (diff < 0) {
+        deltaHtml = `<span class="delta-neg">${diff.toLocaleString("es-ES")} kg</span>`;
+      } else {
+        deltaHtml = `<span style="color:var(--muted);">0 kg</span>`;
+      }
+    }
+    prevVol = wVol;
+
+    rows.push(`
+      <tr>
+        <td><strong>Semana ${w}</strong></td>
+        <td>${wSets} series</td>
+        <td>${wVol.toLocaleString("es-ES")} kg</td>
+        <td>${deltaHtml}</td>
+      </tr>
+    `);
+  }
+
+  tbody.innerHTML = rows.join("");
+}
+
+function applyWeeklyStepProgression() {
+  if (activeWeek === 1) {
+    alert("Estás en la Semana 1. Selecciona Semana 2, 3 o 4 para avanzar desde la semana anterior.");
+    return;
+  }
+  const mData = ensureMonthData(getMonthKey());
+  const prev = mData.weeks[activeWeek - 1];
+  const curr = JSON.parse(JSON.stringify(prev));
+  Object.keys(curr).forEach(dayId => {
+    curr[dayId].forEach(s => {
+      s.done = false;
+      const baseW = Number(s.weight) || 0;
+      if (baseW > 0) {
+        s.weight = Number((baseW + 2.5).toFixed(1));
+      }
+    });
+  });
+  mData.weeks[activeWeek] = curr;
+  saveState();
+  renderRoutine();
+}
+
+renderAll();
 }
 
 function selectWeek(w) {
@@ -1019,6 +1174,7 @@ function renderDashboard() {
   drawMuscleChart(muscleSets);
   drawBodyChart();
   renderTopExercises(exStats);
+  renderWeeklyProgression(mData);
 }
 
 function setDelta(elId, curr, prev, unit, positiveIsGood) {
@@ -1504,7 +1660,77 @@ function importJSON(e) {
       if (parsed && parsed.months) {
         state = parsed;
         saveState();
-        renderAll();
+        function renderWeeklyProgression(mData) {
+  const tbody = document.getElementById("weeklyProgressionBody");
+  if (!tbody) return;
+  const rows = [];
+  let prevVol = null;
+
+  for (let w = 1; w <= 4; w++) {
+    let wSets = 0;
+    let wVol = 0;
+    DAY_TEMPLATES.forEach(d => {
+      const slots = mData.weeks[w][d.id] || [];
+      slots.forEach(s => {
+        const sets = Number(s.sets) || 0;
+        const reps = Number(s.reps) || 0;
+        const weight = Number(s.weight) || 0;
+        if (s.done) {
+          wSets += sets;
+          wVol += sets * reps * weight;
+        }
+      });
+    });
+
+    let deltaHtml = `<span style="color:var(--muted);">Base inicial</span>`;
+    if (prevVol !== null) {
+      const diff = wVol - prevVol;
+      if (diff > 0) {
+        deltaHtml = `<span class="delta-pos">+${diff.toLocaleString("es-ES")} kg</span>`;
+      } else if (diff < 0) {
+        deltaHtml = `<span class="delta-neg">${diff.toLocaleString("es-ES")} kg</span>`;
+      } else {
+        deltaHtml = `<span style="color:var(--muted);">0 kg</span>`;
+      }
+    }
+    prevVol = wVol;
+
+    rows.push(`
+      <tr>
+        <td><strong>Semana ${w}</strong></td>
+        <td>${wSets} series</td>
+        <td>${wVol.toLocaleString("es-ES")} kg</td>
+        <td>${deltaHtml}</td>
+      </tr>
+    `);
+  }
+
+  tbody.innerHTML = rows.join("");
+}
+
+function applyWeeklyStepProgression() {
+  if (activeWeek === 1) {
+    alert("Estás en la Semana 1. Selecciona Semana 2, 3 o 4 para avanzar desde la semana anterior.");
+    return;
+  }
+  const mData = ensureMonthData(getMonthKey());
+  const prev = mData.weeks[activeWeek - 1];
+  const curr = JSON.parse(JSON.stringify(prev));
+  Object.keys(curr).forEach(dayId => {
+    curr[dayId].forEach(s => {
+      s.done = false;
+      const baseW = Number(s.weight) || 0;
+      if (baseW > 0) {
+        s.weight = Number((baseW + 2.5).toFixed(1));
+      }
+    });
+  });
+  mData.weeks[activeWeek] = curr;
+  saveState();
+  renderRoutine();
+}
+
+renderAll();
         alert("Datos importados correctamente.");
       }
     } catch (err) {
@@ -1518,44 +1744,221 @@ function resetAll() {
   if (confirm("¿Seguro que quieres borrar todos los datos y volver a los valores por defecto?")) {
     removeRawStore();
     state = getDefaultState();
-    renderAll();
+    function renderWeeklyProgression(mData) {
+  const tbody = document.getElementById("weeklyProgressionBody");
+  if (!tbody) return;
+  const rows = [];
+  let prevVol = null;
+
+  for (let w = 1; w <= 4; w++) {
+    let wSets = 0;
+    let wVol = 0;
+    DAY_TEMPLATES.forEach(d => {
+      const slots = mData.weeks[w][d.id] || [];
+      slots.forEach(s => {
+        const sets = Number(s.sets) || 0;
+        const reps = Number(s.reps) || 0;
+        const weight = Number(s.weight) || 0;
+        if (s.done) {
+          wSets += sets;
+          wVol += sets * reps * weight;
+        }
+      });
+    });
+
+    let deltaHtml = `<span style="color:var(--muted);">Base inicial</span>`;
+    if (prevVol !== null) {
+      const diff = wVol - prevVol;
+      if (diff > 0) {
+        deltaHtml = `<span class="delta-pos">+${diff.toLocaleString("es-ES")} kg</span>`;
+      } else if (diff < 0) {
+        deltaHtml = `<span class="delta-neg">${diff.toLocaleString("es-ES")} kg</span>`;
+      } else {
+        deltaHtml = `<span style="color:var(--muted);">0 kg</span>`;
+      }
+    }
+    prevVol = wVol;
+
+    rows.push(`
+      <tr>
+        <td><strong>Semana ${w}</strong></td>
+        <td>${wSets} series</td>
+        <td>${wVol.toLocaleString("es-ES")} kg</td>
+        <td>${deltaHtml}</td>
+      </tr>
+    `);
+  }
+
+  tbody.innerHTML = rows.join("");
+}
+
+function applyWeeklyStepProgression() {
+  if (activeWeek === 1) {
+    alert("Estás en la Semana 1. Selecciona Semana 2, 3 o 4 para avanzar desde la semana anterior.");
+    return;
+  }
+  const mData = ensureMonthData(getMonthKey());
+  const prev = mData.weeks[activeWeek - 1];
+  const curr = JSON.parse(JSON.stringify(prev));
+  Object.keys(curr).forEach(dayId => {
+    curr[dayId].forEach(s => {
+      s.done = false;
+      const baseW = Number(s.weight) || 0;
+      if (baseW > 0) {
+        s.weight = Number((baseW + 2.5).toFixed(1));
+      }
+    });
+  });
+  mData.weeks[activeWeek] = curr;
+  saveState();
+  renderRoutine();
+}
+
+renderAll();
   }
 }
 
-function loadSampleData() {
-  const y = currentDate.getFullYear();
-  const m = currentDate.getMonth();
-  const prev1 = getMonthKey(new Date(y, m - 2, 1));
-  const prev2 = getMonthKey(new Date(y, m - 1, 1));
-  const curr = getMonthKey(currentDate);
-
-  ensureMonthData(prev1).body = { weight: "60.2", fat: "24.5", muscle: "25.4", calories: "1900" };
-  ensureMonthData(prev2).body = { weight: "59.4", fat: "23.6", muscle: "25.7", calories: "1920" };
-  const mCurr = ensureMonthData(curr);
-  mCurr.body = { weight: "58.8", fat: "22.8", muscle: "26.0", calories: "1950" };
+function renderWeeklyProgression(mData) {
+  const tbody = document.getElementById("weeklyProgressionBody");
+  if (!tbody) return;
+  const rows = [];
+  let prevVol = null;
 
   for (let w = 1; w <= 4; w++) {
+    let wSets = 0;
+    let wVol = 0;
     DAY_TEMPLATES.forEach(d => {
-      mCurr.weeks[w][d.id].forEach((slot, idx) => {
-        slot.weight = 15 + idx * 5 + (w - 1) * 2.5;
-        slot.done = w <= 3;
+      const slots = mData.weeks[w][d.id] || [];
+      slots.forEach(s => {
+        const sets = Number(s.sets) || 0;
+        const reps = Number(s.reps) || 0;
+        const weight = Number(s.weight) || 0;
+        if (s.done) {
+          wSets += sets;
+          wVol += sets * reps * weight;
+        }
       });
     });
+
+    let deltaHtml = `<span style="color:var(--muted);">Base inicial</span>`;
+    if (prevVol !== null) {
+      const diff = wVol - prevVol;
+      if (diff > 0) {
+        deltaHtml = `<span class="delta-pos">+${diff.toLocaleString("es-ES")} kg</span>`;
+      } else if (diff < 0) {
+        deltaHtml = `<span class="delta-neg">${diff.toLocaleString("es-ES")} kg</span>`;
+      } else {
+        deltaHtml = `<span style="color:var(--muted);">0 kg</span>`;
+      }
+    }
+    prevVol = wVol;
+
+    rows.push(`
+      <tr>
+        <td><strong>Semana ${w}</strong></td>
+        <td>${wSets} series</td>
+        <td>${wVol.toLocaleString("es-ES")} kg</td>
+        <td>${deltaHtml}</td>
+      </tr>
+    `);
   }
 
-  const sampleDays = [
-    [2, "D1", 1, true], [4, "D2", 1, true], [5, "D3", 1, true], [7, "D4", 1, true],
-    [9, "D1", 2, true], [11, "D2", 2, true], [12, "D3", 2, true], [14, "D4", 2, true],
-    [16, "D1", 3, true], [18, "D2", 3, true], [19, "D3", 3, true], [21, "D4", 3, true],
-    [23, "D1", 4, false], [25, "D2", 4, false]
-  ];
-  mCurr.calendar = {};
-  sampleDays.forEach(([day, session, week, done]) => {
-    mCurr.calendar[day] = { session, week, done };
-  });
+  tbody.innerHTML = rows.join("");
+}
 
+function applyWeeklyStepProgression() {
+  if (activeWeek === 1) {
+    alert("Estás en la Semana 1. Selecciona Semana 2, 3 o 4 para avanzar desde la semana anterior.");
+    return;
+  }
+  const mData = ensureMonthData(getMonthKey());
+  const prev = mData.weeks[activeWeek - 1];
+  const curr = JSON.parse(JSON.stringify(prev));
+  Object.keys(curr).forEach(dayId => {
+    curr[dayId].forEach(s => {
+      s.done = false;
+      const baseW = Number(s.weight) || 0;
+      if (baseW > 0) {
+        s.weight = Number((baseW + 2.5).toFixed(1));
+      }
+    });
+  });
+  mData.weeks[activeWeek] = curr;
   saveState();
-  renderAll();
+  renderRoutine();
+}
+
+renderAll();
+}
+
+function renderWeeklyProgression(mData) {
+  const tbody = document.getElementById("weeklyProgressionBody");
+  if (!tbody) return;
+  const rows = [];
+  let prevVol = null;
+
+  for (let w = 1; w <= 4; w++) {
+    let wSets = 0;
+    let wVol = 0;
+    DAY_TEMPLATES.forEach(d => {
+      const slots = mData.weeks[w][d.id] || [];
+      slots.forEach(s => {
+        const sets = Number(s.sets) || 0;
+        const reps = Number(s.reps) || 0;
+        const weight = Number(s.weight) || 0;
+        if (s.done) {
+          wSets += sets;
+          wVol += sets * reps * weight;
+        }
+      });
+    });
+
+    let deltaHtml = `<span style="color:var(--muted);">Base inicial</span>`;
+    if (prevVol !== null) {
+      const diff = wVol - prevVol;
+      if (diff > 0) {
+        deltaHtml = `<span class="delta-pos">+${diff.toLocaleString("es-ES")} kg</span>`;
+      } else if (diff < 0) {
+        deltaHtml = `<span class="delta-neg">${diff.toLocaleString("es-ES")} kg</span>`;
+      } else {
+        deltaHtml = `<span style="color:var(--muted);">0 kg</span>`;
+      }
+    }
+    prevVol = wVol;
+
+    rows.push(`
+      <tr>
+        <td><strong>Semana ${w}</strong></td>
+        <td>${wSets} series</td>
+        <td>${wVol.toLocaleString("es-ES")} kg</td>
+        <td>${deltaHtml}</td>
+      </tr>
+    `);
+  }
+
+  tbody.innerHTML = rows.join("");
+}
+
+function applyWeeklyStepProgression() {
+  if (activeWeek === 1) {
+    alert("Estás en la Semana 1. Selecciona Semana 2, 3 o 4 para avanzar desde la semana anterior.");
+    return;
+  }
+  const mData = ensureMonthData(getMonthKey());
+  const prev = mData.weeks[activeWeek - 1];
+  const curr = JSON.parse(JSON.stringify(prev));
+  Object.keys(curr).forEach(dayId => {
+    curr[dayId].forEach(s => {
+      s.done = false;
+      const baseW = Number(s.weight) || 0;
+      if (baseW > 0) {
+        s.weight = Number((baseW + 2.5).toFixed(1));
+      }
+    });
+  });
+  mData.weeks[activeWeek] = curr;
+  saveState();
+  renderRoutine();
 }
 
 renderAll();
