@@ -840,10 +840,26 @@ const DAY_TEMPLATES = [
   }
 ];
 
-let state = loadState();
-let currentDate = new Date(2026, 11, 1);
-let activeWeek = 1;
-let modalDayNum = null;
+let memoryStore = null;
+function readRawStore() {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY);
+  } catch (e) {
+    return memoryStore;
+  }
+}
+function writeRawStore(val) {
+  memoryStore = val;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, val);
+  } catch (e) {}
+}
+function removeRawStore() {
+  memoryStore = null;
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch (e) {}
+}
 
 function getDefaultState() {
   return {
@@ -868,26 +884,10 @@ function loadState() {
   return getDefaultState();
 }
 
-let memoryStore = null;
-function readRawStore() {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY);
-  } catch (e) {
-    return memoryStore;
-  }
-}
-function writeRawStore(val) {
-  memoryStore = val;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, val);
-  } catch (e) {}
-}
-function removeRawStore() {
-  memoryStore = null;
-  try {
-    window.localStorage.removeItem(STORAGE_KEY);
-  } catch (e) {}
-}
+let state = loadState();
+let currentDate = new Date(2026, 11, 1);
+let activeWeek = 1;
+let modalDayNum = null;
 
 function saveState() {
   writeRawStore(JSON.stringify(state));
@@ -925,6 +925,25 @@ function ensureMonthData(key) {
       calendar: {},
       body: { weight: "", fat: "", muscle: "", calories: "" }
     };
+  } else {
+    if (!state.months[key].weeks) state.months[key].weeks = {};
+    for (let w = 1; w <= 4; w++) {
+      if (!state.months[key].weeks[w]) state.months[key].weeks[w] = {};
+      DAY_TEMPLATES.forEach(day => {
+        if (!Array.isArray(state.months[key].weeks[w][day.id])) {
+          state.months[key].weeks[w][day.id] = day.slots.map(s => ({
+            muscle: s.muscle,
+            exercise: s.defaultEx,
+            sets: s.sets,
+            reps: s.reps,
+            weight: 0,
+            done: false
+          }));
+        }
+      });
+    }
+    if (!state.months[key].calendar) state.months[key].calendar = {};
+    if (!state.months[key].body) state.months[key].body = { weight: "", fat: "", muscle: "", calories: "" };
   }
   return state.months[key];
 }
@@ -932,154 +951,15 @@ function ensureMonthData(key) {
 function switchTab(tab) {
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
   ["dashboard", "rutina", "ejercicios", "cuerpo"].forEach(id => {
-    document.getElementById("tab-" + id).classList.toggle("hidden", id !== tab);
+    const el = document.getElementById("tab-" + id);
+    if (el) el.classList.toggle("hidden", id !== tab);
   });
-  function renderWeeklyProgression(mData) {
-  const tbody = document.getElementById("weeklyProgressionBody");
-  if (!tbody) return;
-  const rows = [];
-  let prevVol = null;
-
-  for (let w = 1; w <= 4; w++) {
-    let wSets = 0;
-    let wVol = 0;
-    DAY_TEMPLATES.forEach(d => {
-      const slots = mData.weeks[w][d.id] || [];
-      slots.forEach(s => {
-        const sets = Number(s.sets) || 0;
-        const reps = Number(s.reps) || 0;
-        const weight = Number(s.weight) || 0;
-        if (s.done) {
-          wSets += sets;
-          wVol += sets * reps * weight;
-        }
-      });
-    });
-
-    let deltaHtml = `<span style="color:var(--muted);">Base inicial</span>`;
-    if (prevVol !== null) {
-      const diff = wVol - prevVol;
-      if (diff > 0) {
-        deltaHtml = `<span class="delta-pos">+${diff.toLocaleString("es-ES")} kg</span>`;
-      } else if (diff < 0) {
-        deltaHtml = `<span class="delta-neg">${diff.toLocaleString("es-ES")} kg</span>`;
-      } else {
-        deltaHtml = `<span style="color:var(--muted);">0 kg</span>`;
-      }
-    }
-    prevVol = wVol;
-
-    rows.push(`
-      <tr>
-        <td><strong>Semana ${w}</strong></td>
-        <td>${wSets} series</td>
-        <td>${wVol.toLocaleString("es-ES")} kg</td>
-        <td>${deltaHtml}</td>
-      </tr>
-    `);
-  }
-
-  tbody.innerHTML = rows.join("");
-}
-
-function applyWeeklyStepProgression() {
-  if (activeWeek === 1) {
-    alert("Estás en la Semana 1. Selecciona Semana 2, 3 o 4 para avanzar desde la semana anterior.");
-    return;
-  }
-  const mData = ensureMonthData(getMonthKey());
-  const prev = mData.weeks[activeWeek - 1];
-  const curr = JSON.parse(JSON.stringify(prev));
-  Object.keys(curr).forEach(dayId => {
-    curr[dayId].forEach(s => {
-      s.done = false;
-      const baseW = Number(s.weight) || 0;
-      if (baseW > 0) {
-        s.weight = Number((baseW + 2.5).toFixed(1));
-      }
-    });
-  });
-  mData.weeks[activeWeek] = curr;
-  saveState();
-  renderRoutine();
-}
-
-renderAll();
+  renderAll();
 }
 
 function changeMonth(delta) {
   currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + delta, 1);
-  function renderWeeklyProgression(mData) {
-  const tbody = document.getElementById("weeklyProgressionBody");
-  if (!tbody) return;
-  const rows = [];
-  let prevVol = null;
-
-  for (let w = 1; w <= 4; w++) {
-    let wSets = 0;
-    let wVol = 0;
-    DAY_TEMPLATES.forEach(d => {
-      const slots = mData.weeks[w][d.id] || [];
-      slots.forEach(s => {
-        const sets = Number(s.sets) || 0;
-        const reps = Number(s.reps) || 0;
-        const weight = Number(s.weight) || 0;
-        if (s.done) {
-          wSets += sets;
-          wVol += sets * reps * weight;
-        }
-      });
-    });
-
-    let deltaHtml = `<span style="color:var(--muted);">Base inicial</span>`;
-    if (prevVol !== null) {
-      const diff = wVol - prevVol;
-      if (diff > 0) {
-        deltaHtml = `<span class="delta-pos">+${diff.toLocaleString("es-ES")} kg</span>`;
-      } else if (diff < 0) {
-        deltaHtml = `<span class="delta-neg">${diff.toLocaleString("es-ES")} kg</span>`;
-      } else {
-        deltaHtml = `<span style="color:var(--muted);">0 kg</span>`;
-      }
-    }
-    prevVol = wVol;
-
-    rows.push(`
-      <tr>
-        <td><strong>Semana ${w}</strong></td>
-        <td>${wSets} series</td>
-        <td>${wVol.toLocaleString("es-ES")} kg</td>
-        <td>${deltaHtml}</td>
-      </tr>
-    `);
-  }
-
-  tbody.innerHTML = rows.join("");
-}
-
-function applyWeeklyStepProgression() {
-  if (activeWeek === 1) {
-    alert("Estás en la Semana 1. Selecciona Semana 2, 3 o 4 para avanzar desde la semana anterior.");
-    return;
-  }
-  const mData = ensureMonthData(getMonthKey());
-  const prev = mData.weeks[activeWeek - 1];
-  const curr = JSON.parse(JSON.stringify(prev));
-  Object.keys(curr).forEach(dayId => {
-    curr[dayId].forEach(s => {
-      s.done = false;
-      const baseW = Number(s.weight) || 0;
-      if (baseW > 0) {
-        s.weight = Number((baseW + 2.5).toFixed(1));
-      }
-    });
-  });
-  mData.weeks[activeWeek] = curr;
-  saveState();
-  renderRoutine();
-}
-
-renderAll();
+  renderAll();
 }
 
 function selectWeek(w) {
@@ -1129,7 +1009,6 @@ function renderDashboard() {
     document.getElementById("kpiMacrosSub").textContent = "Configura peso y kcal";
   }
 
-  // Training stats
   let totalVolume = 0;
   let completedSets = 0;
   const muscleSets = {};
@@ -1175,6 +1054,76 @@ function renderDashboard() {
   drawBodyChart();
   renderTopExercises(exStats);
   renderWeeklyProgression(mData);
+}
+
+function renderWeeklyProgression(mData) {
+  const tbody = document.getElementById("weeklyProgressionBody");
+  if (!tbody) return;
+  const rows = [];
+  let prevVol = null;
+
+  for (let w = 1; w <= 4; w++) {
+    let wSets = 0;
+    let wVol = 0;
+    DAY_TEMPLATES.forEach(d => {
+      const slots = mData.weeks[w][d.id] || [];
+      slots.forEach(s => {
+        const sets = Number(s.sets) || 0;
+        const reps = Number(s.reps) || 0;
+        const weight = Number(s.weight) || 0;
+        if (s.done) {
+          wSets += sets;
+          wVol += sets * reps * weight;
+        }
+      });
+    });
+
+    let deltaHtml = `<span style="color:var(--muted);">Base inicial</span>`;
+    if (prevVol !== null) {
+      const diff = wVol - prevVol;
+      if (diff > 0) {
+        deltaHtml = `<span class="delta-pos">+${diff.toLocaleString("es-ES")} kg</span>`;
+      } else if (diff < 0) {
+        deltaHtml = `<span class="delta-neg">${diff.toLocaleString("es-ES")} kg</span>`;
+      } else {
+        deltaHtml = `<span style="color:var(--muted);">0 kg</span>`;
+      }
+    }
+    prevVol = wVol;
+
+    rows.push(`
+      <tr>
+        <td><strong>Semana ${w}</strong></td>
+        <td>${wSets} series</td>
+        <td>${wVol.toLocaleString("es-ES")} kg</td>
+        <td>${deltaHtml}</td>
+      </tr>
+    `);
+  }
+
+  tbody.innerHTML = rows.join("");
+}
+
+function applyWeeklyStepProgression() {
+  if (activeWeek === 1) {
+    alert("Estás en la Semana 1. Selecciona Semana 2, 3 o 4 para avanzar desde la semana anterior.");
+    return;
+  }
+  const mData = ensureMonthData(getMonthKey());
+  const prev = mData.weeks[activeWeek - 1];
+  const curr = JSON.parse(JSON.stringify(prev));
+  Object.keys(curr).forEach(dayId => {
+    curr[dayId].forEach(s => {
+      s.done = false;
+      const baseW = Number(s.weight) || 0;
+      if (baseW > 0) {
+        s.weight = Number((baseW + 2.5).toFixed(1));
+      }
+    });
+  });
+  mData.weeks[activeWeek] = curr;
+  saveState();
+  renderRoutine();
 }
 
 function setDelta(elId, curr, prev, unit, positiveIsGood) {
@@ -1497,14 +1446,15 @@ function copyPrevMonthBody() {
 
 function drawMuscleChart(muscleSets) {
   const canvas = document.getElementById("muscleChart");
+  if (!canvas) return;
   const dpr = window.devicePixelRatio || 1;
   const rect = canvas.getBoundingClientRect();
-  canvas.width = rect.width * dpr;
-  canvas.height = 230 * dpr;
-  const ctx = canvas.getContext("2d");
-  ctx.scale(dpr, dpr);
   const w = rect.width || (canvas.parentElement ? canvas.parentElement.clientWidth - 32 : 420);
   const h = 230;
+  canvas.width = Math.max(100, w) * dpr;
+  canvas.height = h * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, w, h);
 
   const entries = Object.entries(muscleSets).sort((a, b) => b[1] - a[1]);
@@ -1537,18 +1487,19 @@ function drawMuscleChart(muscleSets) {
 
 function drawBodyChart() {
   const canvas = document.getElementById("bodyChart");
+  if (!canvas) return;
   const dpr = window.devicePixelRatio || 1;
   const rect = canvas.getBoundingClientRect();
-  canvas.width = rect.width * dpr;
-  canvas.height = 230 * dpr;
-  const ctx = canvas.getContext("2d");
-  ctx.scale(dpr, dpr);
   const w = rect.width || (canvas.parentElement ? canvas.parentElement.clientWidth - 32 : 420);
   const h = 230;
+  canvas.width = Math.max(100, w) * dpr;
+  canvas.height = h * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, w, h);
 
   const keys = Object.keys(state.months).sort().filter(k => {
-    const b = state.months[k].body;
+    const b = state.months[k]?.body;
     return b && (b.weight || b.muscle || b.fat);
   });
 
@@ -1579,7 +1530,6 @@ function drawBodyChart() {
     { key: "fat", color: "#f472b6", label: "% Grasa" }
   ];
 
-  // Legend
   let lx = padL;
   series.forEach(s => {
     ctx.fillStyle = s.color;
@@ -1660,77 +1610,7 @@ function importJSON(e) {
       if (parsed && parsed.months) {
         state = parsed;
         saveState();
-        function renderWeeklyProgression(mData) {
-  const tbody = document.getElementById("weeklyProgressionBody");
-  if (!tbody) return;
-  const rows = [];
-  let prevVol = null;
-
-  for (let w = 1; w <= 4; w++) {
-    let wSets = 0;
-    let wVol = 0;
-    DAY_TEMPLATES.forEach(d => {
-      const slots = mData.weeks[w][d.id] || [];
-      slots.forEach(s => {
-        const sets = Number(s.sets) || 0;
-        const reps = Number(s.reps) || 0;
-        const weight = Number(s.weight) || 0;
-        if (s.done) {
-          wSets += sets;
-          wVol += sets * reps * weight;
-        }
-      });
-    });
-
-    let deltaHtml = `<span style="color:var(--muted);">Base inicial</span>`;
-    if (prevVol !== null) {
-      const diff = wVol - prevVol;
-      if (diff > 0) {
-        deltaHtml = `<span class="delta-pos">+${diff.toLocaleString("es-ES")} kg</span>`;
-      } else if (diff < 0) {
-        deltaHtml = `<span class="delta-neg">${diff.toLocaleString("es-ES")} kg</span>`;
-      } else {
-        deltaHtml = `<span style="color:var(--muted);">0 kg</span>`;
-      }
-    }
-    prevVol = wVol;
-
-    rows.push(`
-      <tr>
-        <td><strong>Semana ${w}</strong></td>
-        <td>${wSets} series</td>
-        <td>${wVol.toLocaleString("es-ES")} kg</td>
-        <td>${deltaHtml}</td>
-      </tr>
-    `);
-  }
-
-  tbody.innerHTML = rows.join("");
-}
-
-function applyWeeklyStepProgression() {
-  if (activeWeek === 1) {
-    alert("Estás en la Semana 1. Selecciona Semana 2, 3 o 4 para avanzar desde la semana anterior.");
-    return;
-  }
-  const mData = ensureMonthData(getMonthKey());
-  const prev = mData.weeks[activeWeek - 1];
-  const curr = JSON.parse(JSON.stringify(prev));
-  Object.keys(curr).forEach(dayId => {
-    curr[dayId].forEach(s => {
-      s.done = false;
-      const baseW = Number(s.weight) || 0;
-      if (baseW > 0) {
-        s.weight = Number((baseW + 2.5).toFixed(1));
-      }
-    });
-  });
-  mData.weeks[activeWeek] = curr;
-  saveState();
-  renderRoutine();
-}
-
-renderAll();
+        renderAll();
         alert("Datos importados correctamente.");
       }
     } catch (err) {
@@ -1744,221 +1624,8 @@ function resetAll() {
   if (confirm("¿Seguro que quieres borrar todos los datos y volver a los valores por defecto?")) {
     removeRawStore();
     state = getDefaultState();
-    function renderWeeklyProgression(mData) {
-  const tbody = document.getElementById("weeklyProgressionBody");
-  if (!tbody) return;
-  const rows = [];
-  let prevVol = null;
-
-  for (let w = 1; w <= 4; w++) {
-    let wSets = 0;
-    let wVol = 0;
-    DAY_TEMPLATES.forEach(d => {
-      const slots = mData.weeks[w][d.id] || [];
-      slots.forEach(s => {
-        const sets = Number(s.sets) || 0;
-        const reps = Number(s.reps) || 0;
-        const weight = Number(s.weight) || 0;
-        if (s.done) {
-          wSets += sets;
-          wVol += sets * reps * weight;
-        }
-      });
-    });
-
-    let deltaHtml = `<span style="color:var(--muted);">Base inicial</span>`;
-    if (prevVol !== null) {
-      const diff = wVol - prevVol;
-      if (diff > 0) {
-        deltaHtml = `<span class="delta-pos">+${diff.toLocaleString("es-ES")} kg</span>`;
-      } else if (diff < 0) {
-        deltaHtml = `<span class="delta-neg">${diff.toLocaleString("es-ES")} kg</span>`;
-      } else {
-        deltaHtml = `<span style="color:var(--muted);">0 kg</span>`;
-      }
-    }
-    prevVol = wVol;
-
-    rows.push(`
-      <tr>
-        <td><strong>Semana ${w}</strong></td>
-        <td>${wSets} series</td>
-        <td>${wVol.toLocaleString("es-ES")} kg</td>
-        <td>${deltaHtml}</td>
-      </tr>
-    `);
+    renderAll();
   }
-
-  tbody.innerHTML = rows.join("");
-}
-
-function applyWeeklyStepProgression() {
-  if (activeWeek === 1) {
-    alert("Estás en la Semana 1. Selecciona Semana 2, 3 o 4 para avanzar desde la semana anterior.");
-    return;
-  }
-  const mData = ensureMonthData(getMonthKey());
-  const prev = mData.weeks[activeWeek - 1];
-  const curr = JSON.parse(JSON.stringify(prev));
-  Object.keys(curr).forEach(dayId => {
-    curr[dayId].forEach(s => {
-      s.done = false;
-      const baseW = Number(s.weight) || 0;
-      if (baseW > 0) {
-        s.weight = Number((baseW + 2.5).toFixed(1));
-      }
-    });
-  });
-  mData.weeks[activeWeek] = curr;
-  saveState();
-  renderRoutine();
-}
-
-renderAll();
-  }
-}
-
-function renderWeeklyProgression(mData) {
-  const tbody = document.getElementById("weeklyProgressionBody");
-  if (!tbody) return;
-  const rows = [];
-  let prevVol = null;
-
-  for (let w = 1; w <= 4; w++) {
-    let wSets = 0;
-    let wVol = 0;
-    DAY_TEMPLATES.forEach(d => {
-      const slots = mData.weeks[w][d.id] || [];
-      slots.forEach(s => {
-        const sets = Number(s.sets) || 0;
-        const reps = Number(s.reps) || 0;
-        const weight = Number(s.weight) || 0;
-        if (s.done) {
-          wSets += sets;
-          wVol += sets * reps * weight;
-        }
-      });
-    });
-
-    let deltaHtml = `<span style="color:var(--muted);">Base inicial</span>`;
-    if (prevVol !== null) {
-      const diff = wVol - prevVol;
-      if (diff > 0) {
-        deltaHtml = `<span class="delta-pos">+${diff.toLocaleString("es-ES")} kg</span>`;
-      } else if (diff < 0) {
-        deltaHtml = `<span class="delta-neg">${diff.toLocaleString("es-ES")} kg</span>`;
-      } else {
-        deltaHtml = `<span style="color:var(--muted);">0 kg</span>`;
-      }
-    }
-    prevVol = wVol;
-
-    rows.push(`
-      <tr>
-        <td><strong>Semana ${w}</strong></td>
-        <td>${wSets} series</td>
-        <td>${wVol.toLocaleString("es-ES")} kg</td>
-        <td>${deltaHtml}</td>
-      </tr>
-    `);
-  }
-
-  tbody.innerHTML = rows.join("");
-}
-
-function applyWeeklyStepProgression() {
-  if (activeWeek === 1) {
-    alert("Estás en la Semana 1. Selecciona Semana 2, 3 o 4 para avanzar desde la semana anterior.");
-    return;
-  }
-  const mData = ensureMonthData(getMonthKey());
-  const prev = mData.weeks[activeWeek - 1];
-  const curr = JSON.parse(JSON.stringify(prev));
-  Object.keys(curr).forEach(dayId => {
-    curr[dayId].forEach(s => {
-      s.done = false;
-      const baseW = Number(s.weight) || 0;
-      if (baseW > 0) {
-        s.weight = Number((baseW + 2.5).toFixed(1));
-      }
-    });
-  });
-  mData.weeks[activeWeek] = curr;
-  saveState();
-  renderRoutine();
-}
-
-renderAll();
-}
-
-function renderWeeklyProgression(mData) {
-  const tbody = document.getElementById("weeklyProgressionBody");
-  if (!tbody) return;
-  const rows = [];
-  let prevVol = null;
-
-  for (let w = 1; w <= 4; w++) {
-    let wSets = 0;
-    let wVol = 0;
-    DAY_TEMPLATES.forEach(d => {
-      const slots = mData.weeks[w][d.id] || [];
-      slots.forEach(s => {
-        const sets = Number(s.sets) || 0;
-        const reps = Number(s.reps) || 0;
-        const weight = Number(s.weight) || 0;
-        if (s.done) {
-          wSets += sets;
-          wVol += sets * reps * weight;
-        }
-      });
-    });
-
-    let deltaHtml = `<span style="color:var(--muted);">Base inicial</span>`;
-    if (prevVol !== null) {
-      const diff = wVol - prevVol;
-      if (diff > 0) {
-        deltaHtml = `<span class="delta-pos">+${diff.toLocaleString("es-ES")} kg</span>`;
-      } else if (diff < 0) {
-        deltaHtml = `<span class="delta-neg">${diff.toLocaleString("es-ES")} kg</span>`;
-      } else {
-        deltaHtml = `<span style="color:var(--muted);">0 kg</span>`;
-      }
-    }
-    prevVol = wVol;
-
-    rows.push(`
-      <tr>
-        <td><strong>Semana ${w}</strong></td>
-        <td>${wSets} series</td>
-        <td>${wVol.toLocaleString("es-ES")} kg</td>
-        <td>${deltaHtml}</td>
-      </tr>
-    `);
-  }
-
-  tbody.innerHTML = rows.join("");
-}
-
-function applyWeeklyStepProgression() {
-  if (activeWeek === 1) {
-    alert("Estás en la Semana 1. Selecciona Semana 2, 3 o 4 para avanzar desde la semana anterior.");
-    return;
-  }
-  const mData = ensureMonthData(getMonthKey());
-  const prev = mData.weeks[activeWeek - 1];
-  const curr = JSON.parse(JSON.stringify(prev));
-  Object.keys(curr).forEach(dayId => {
-    curr[dayId].forEach(s => {
-      s.done = false;
-      const baseW = Number(s.weight) || 0;
-      if (baseW > 0) {
-        s.weight = Number((baseW + 2.5).toFixed(1));
-      }
-    });
-  });
-  mData.weeks[activeWeek] = curr;
-  saveState();
-  renderRoutine();
 }
 
 renderAll();
