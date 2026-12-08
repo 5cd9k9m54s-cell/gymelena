@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Planificador Mensual & Dashboard Fitness - Chica 4 Días</title>
+<title>Planificador Mensual & Dashboard Fitness - 4 Días</title>
 <style>
   :root {
     --bg: #0f1117;
@@ -92,6 +92,11 @@
     font-weight: 600;
   }
   .btn-primary:hover { opacity: 0.92; }
+  .btn-sm {
+    padding: 4px 8px;
+    font-size: 0.76rem;
+    border-radius: 6px;
+  }
   .btn-danger {
     color: #fca5a5;
     border-color: rgba(239, 68, 68, 0.35);
@@ -275,11 +280,12 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 10px;
+    gap: 8px;
+    margin-bottom: 12px;
     padding-bottom: 8px;
     border-bottom: 1px solid var(--border);
   }
-  .day-header h4 { margin: 0; font-size: 0.96rem; color: #f472b6; }
+  .day-header h4 { margin: 0; font-size: 1rem; color: #f472b6; }
   .slot-row {
     background: var(--card-2);
     border: 1px solid var(--border);
@@ -287,20 +293,20 @@
     padding: 8px;
     margin-bottom: 8px;
   }
-  .slot-top {
-    display: flex;
+  .slot-selectors {
+    display: grid;
+    grid-template-columns: 125px 1fr auto;
     gap: 6px;
     align-items: center;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
   }
-  .muscle-tag {
-    font-size: 0.68rem;
-    font-weight: 700;
-    padding: 2px 6px;
-    border-radius: 5px;
-    background: rgba(168, 85, 247, 0.18);
-    color: #d8b4fe;
-    white-space: nowrap;
+  @media (max-width: 520px) {
+    .slot-selectors {
+      grid-template-columns: 1fr auto;
+    }
+    .slot-selectors select:nth-child(2) {
+      grid-column: 1 / -1;
+    }
   }
   select, input[type="number"], input[type="text"] {
     background: #131620;
@@ -329,6 +335,15 @@
     cursor: pointer;
     margin-top: 12px;
   }
+  .slot-remove {
+    background: none;
+    border: none;
+    color: #f87171;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 4px;
+  }
   .lib-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -350,6 +365,15 @@
     color: #f87171;
     cursor: pointer;
     font-weight: 700;
+  }
+  .muscle-tag {
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(168, 85, 247, 0.18);
+    color: #d8b4fe;
+    white-space: nowrap;
   }
   .form-grid {
     display: grid;
@@ -417,7 +441,7 @@
 
 <header>
   <div class="brand">
-    <h1>Planificador Mensual & Dashboard • Rutina 4 Días</h1>
+    <h1>Planificador Mensual & Dashboard • 4 Días</h1>
     <span class="badge-save" id="saveStatus">Autoguardado activo</span>
   </div>
   <div class="header-actions">
@@ -431,7 +455,11 @@
 <script>
 window.addEventListener("error", function(ev) {
   var b = document.getElementById("jsErrorBanner");
-  if (b) { b.style.display = "block"; b.textContent = "Aviso: " + (ev.message || "Error en script"); }
+  if (b) {
+    var loc = ev.lineno ? " (línea " + ev.lineno + ")" : "";
+    b.style.display = "block";
+    b.textContent = "Aviso: " + (ev.message || "Error en script") + loc;
+  }
 });
 </script>
 
@@ -564,7 +592,6 @@ window.addEventListener("error", function(ev) {
       <button class="pill" data-week="3" onclick="selectWeek(3)">Semana 3</button>
       <button class="pill" data-week="4" onclick="selectWeek(4)">Semana 4</button>
       <button class="btn" style="margin-left:auto;" onclick="copyPreviousWeek()">Copiar semana anterior</button>
-      <button class="btn btn-primary" onclick="applyWeeklyStepProgression()">Aplicar +2.5 kg desde semana anterior</button>
     </div>
     <div class="routine-grid" id="routineContainer"></div>
   </section>
@@ -575,7 +602,7 @@ window.addEventListener("error", function(ev) {
       <h3>Añadir Nuevo Ejercicio a la Biblioteca</h3>
       <div style="display:flex; flex-wrap:wrap; gap:10px;">
         <select id="newExMuscle" style="max-width:220px;"></select>
-        <input type="text" id="newExName" placeholder="Ej: Hip Thrust unilateral en máquina..." style="flex:1; min-width:220px;" />
+        <input type="text" id="newExName" placeholder="Nombre del ejercicio..." style="flex:1; min-width:220px;" />
         <button class="btn btn-primary" onclick="addExercise()">+ Añadir Ejercicio</button>
       </div>
     </div>
@@ -690,10 +717,10 @@ window.addEventListener("error", function(ev) {
       <label>Sesión asignada</label>
       <select id="modalSessionSelect">
         <option value="">-- Descanso / Sin sesión --</option>
-        <option value="D1">Día 1: Glúteo & Femoral</option>
-        <option value="D2">Día 2: Empujes & Hombro</option>
-        <option value="D3">Día 3: Cuádriceps & Glúteo</option>
-        <option value="D4">Día 4: Espalda & Bíceps</option>
+        <option value="D1">Día 1</option>
+        <option value="D2">Día 2</option>
+        <option value="D3">Día 3</option>
+        <option value="D4">Día 4</option>
       </select>
     </div>
     <div class="field" style="margin-bottom:12px;">
@@ -717,7 +744,7 @@ window.addEventListener("error", function(ev) {
 </div>
 
 <script>
-const STORAGE_KEY = "fitness_tracker_chica_4d_v1";
+const STORAGE_KEY = "fitness_tracker_4d_custom_v8";
 
 const DEFAULT_EXERCISES = {
   "Glúteo": [
@@ -786,58 +813,11 @@ const DEFAULT_EXERCISES = {
   ]
 };
 
-const DAY_TEMPLATES = [
-  {
-    id: "D1",
-    title: "Día 1 • Glúteo & Femoral",
-    slots: [
-      { muscle: "Glúteo", defaultEx: "Hip Thrust con barra", sets: 4, reps: 10 },
-      { muscle: "Femoral", defaultEx: "Peso Muerto Rumano con mancuernas", sets: 3, reps: 10 },
-      { muscle: "Glúteo", defaultEx: "Patada de glúteo en polea", sets: 3, reps: 12 },
-      { muscle: "Femoral", defaultEx: "Curl femoral tumbado", sets: 3, reps: 12 },
-      { muscle: "Glúteo", defaultEx: "Abducciones en máquina", sets: 3, reps: 15 },
-      { muscle: "Core", defaultEx: "Crunch en polea alta", sets: 3, reps: 15 }
-    ]
-  },
-  {
-    id: "D2",
-    title: "Día 2 • Empujes & Hombro",
-    slots: [
-      { muscle: "Pecho", defaultEx: "Press inclinado con mancuernas", sets: 3, reps: 10 },
-      { muscle: "Hombro", defaultEx: "Press militar con mancuernas", sets: 3, reps: 10 },
-      { muscle: "Pecho", defaultEx: "Aperturas en máquina (Peck Deck)", sets: 3, reps: 12 },
-      { muscle: "Hombro", defaultEx: "Elevaciones laterales con mancuernas", sets: 4, reps: 15 },
-      { muscle: "Hombro", defaultEx: "Pájaros posteriores en máquina", sets: 3, reps: 15 },
-      { muscle: "Tríceps", defaultEx: "Extensión de tríceps en polea con cuerda", sets: 3, reps: 12 },
-      { muscle: "Tríceps", defaultEx: "Extensión tras nuca con mancuerna", sets: 3, reps: 12 }
-    ]
-  },
-  {
-    id: "D3",
-    title: "Día 3 • Cuádriceps & Glúteo",
-    slots: [
-      { muscle: "Cuádriceps", defaultEx: "Sentadilla en multipower", sets: 4, reps: 10 },
-      { muscle: "Cuádriceps", defaultEx: "Prensa inclinada 45°", sets: 3, reps: 12 },
-      { muscle: "Glúteo", defaultEx: "Zancadas búlgaras con mancuernas", sets: 3, reps: 10 },
-      { muscle: "Cuádriceps", defaultEx: "Extensiones de cuádriceps", sets: 3, reps: 15 },
-      { muscle: "Glúteo", defaultEx: "Hip Thrust en máquina", sets: 3, reps: 12 },
-      { muscle: "Gemelo", defaultEx: "Elevación de talones de pie", sets: 3, reps: 15 },
-      { muscle: "Core", defaultEx: "Plancha abdominal", sets: 3, reps: 45 }
-    ]
-  },
-  {
-    id: "D4",
-    title: "Día 4 • Espalda & Bíceps",
-    slots: [
-      { muscle: "Espalda", defaultEx: "Jalón al pecho agarre ancho", sets: 3, reps: 10 },
-      { muscle: "Espalda", defaultEx: "Remo Gironda en polea baja", sets: 3, reps: 12 },
-      { muscle: "Espalda", defaultEx: "Remo unilateral con mancuerna", sets: 3, reps: 12 },
-      { muscle: "Hombro", defaultEx: "Face pull en polea", sets: 3, reps: 15 },
-      { muscle: "Bíceps", defaultEx: "Curl alterno con mancuernas", sets: 3, reps: 12 },
-      { muscle: "Bíceps", defaultEx: "Curl martillo con mancuernas", sets: 3, reps: 12 },
-      { muscle: "Core", defaultEx: "Elevaciones de piernas colgada", sets: 3, reps: 12 }
-    ]
-  }
+const DAYS_LIST = [
+  { id: "D1", label: "Día 1" },
+  { id: "D2", label: "Día 2" },
+  { id: "D3", label: "Día 3" },
+  { id: "D4", label: "Día 4" }
 ];
 
 let memoryStore = null;
@@ -904,20 +884,35 @@ function getMonthKey(d = currentDate) {
   return `${y}-${m}`;
 }
 
+function getFirstMuscle() {
+  const muscles = Object.keys(state.exercises || {});
+  return muscles.length ? muscles[0] : "Glúteo";
+}
+
+function getFirstExerciseForMuscle(muscle) {
+  const list = (state.exercises && state.exercises[muscle]) || [];
+  return list.length ? list[0] : "";
+}
+
+function createEmptySlot() {
+  const muscle = getFirstMuscle();
+  return {
+    muscle,
+    exercise: getFirstExerciseForMuscle(muscle),
+    sets: "",
+    reps: "",
+    weight: "",
+    done: false
+  };
+}
+
 function ensureMonthData(key) {
   if (!state.months[key]) {
     const weeks = {};
     for (let w = 1; w <= 4; w++) {
       weeks[w] = {};
-      DAY_TEMPLATES.forEach(day => {
-        weeks[w][day.id] = day.slots.map(s => ({
-          muscle: s.muscle,
-          exercise: s.defaultEx,
-          sets: s.sets,
-          reps: s.reps,
-          weight: 0,
-          done: false
-        }));
+      DAYS_LIST.forEach(day => {
+        weeks[w][day.id] = [createEmptySlot()];
       });
     }
     state.months[key] = {
@@ -929,16 +924,9 @@ function ensureMonthData(key) {
     if (!state.months[key].weeks) state.months[key].weeks = {};
     for (let w = 1; w <= 4; w++) {
       if (!state.months[key].weeks[w]) state.months[key].weeks[w] = {};
-      DAY_TEMPLATES.forEach(day => {
+      DAYS_LIST.forEach(day => {
         if (!Array.isArray(state.months[key].weeks[w][day.id])) {
-          state.months[key].weeks[w][day.id] = day.slots.map(s => ({
-            muscle: s.muscle,
-            exercise: s.defaultEx,
-            sets: s.sets,
-            reps: s.reps,
-            weight: 0,
-            done: false
-          }));
+          state.months[key].weeks[w][day.id] = [createEmptySlot()];
         }
       });
     }
@@ -1015,7 +1003,7 @@ function renderDashboard() {
   const exStats = {};
 
   for (let w = 1; w <= 4; w++) {
-    DAY_TEMPLATES.forEach(d => {
+    DAYS_LIST.forEach(d => {
       const slots = mData.weeks[w][d.id] || [];
       slots.forEach(s => {
         const sets = Number(s.sets) || 0;
@@ -1025,12 +1013,16 @@ function renderDashboard() {
           completedSets += sets;
           const vol = sets * reps * weight;
           totalVolume += vol;
-          muscleSets[s.muscle] = (muscleSets[s.muscle] || 0) + sets;
-          if (!exStats[s.exercise]) {
-            exStats[s.exercise] = { muscle: s.muscle, max: 0, vol: 0 };
+          if (s.muscle) {
+            muscleSets[s.muscle] = (muscleSets[s.muscle] || 0) + sets;
           }
-          if (weight > exStats[s.exercise].max) exStats[s.exercise].max = weight;
-          exStats[s.exercise].vol += vol;
+          if (s.exercise) {
+            if (!exStats[s.exercise]) {
+              exStats[s.exercise] = { muscle: s.muscle || "--", max: 0, vol: 0 };
+            }
+            if (weight > exStats[s.exercise].max) exStats[s.exercise].max = weight;
+            exStats[s.exercise].vol += vol;
+          }
         }
       });
     });
@@ -1065,7 +1057,7 @@ function renderWeeklyProgression(mData) {
   for (let w = 1; w <= 4; w++) {
     let wSets = 0;
     let wVol = 0;
-    DAY_TEMPLATES.forEach(d => {
+    DAYS_LIST.forEach(d => {
       const slots = mData.weeks[w][d.id] || [];
       slots.forEach(s => {
         const sets = Number(s.sets) || 0;
@@ -1102,28 +1094,6 @@ function renderWeeklyProgression(mData) {
   }
 
   tbody.innerHTML = rows.join("");
-}
-
-function applyWeeklyStepProgression() {
-  if (activeWeek === 1) {
-    alert("Estás en la Semana 1. Selecciona Semana 2, 3 o 4 para avanzar desde la semana anterior.");
-    return;
-  }
-  const mData = ensureMonthData(getMonthKey());
-  const prev = mData.weeks[activeWeek - 1];
-  const curr = JSON.parse(JSON.stringify(prev));
-  Object.keys(curr).forEach(dayId => {
-    curr[dayId].forEach(s => {
-      s.done = false;
-      const baseW = Number(s.weight) || 0;
-      if (baseW > 0) {
-        s.weight = Number((baseW + 2.5).toFixed(1));
-      }
-    });
-  });
-  mData.weeks[activeWeek] = curr;
-  saveState();
-  renderRoutine();
 }
 
 function setDelta(elId, curr, prev, unit, positiveIsGood) {
@@ -1222,44 +1192,57 @@ function renderRoutine() {
   const mData = ensureMonthData(getMonthKey());
   const container = document.getElementById("routineContainer");
   container.innerHTML = "";
+  const muscles = Object.keys(state.exercises || {});
 
-  DAY_TEMPLATES.forEach(day => {
+  DAYS_LIST.forEach(day => {
     const card = document.createElement("div");
     card.className = "day-card";
-    const slots = mData.weeks[activeWeek][day.id];
+    const slots = mData.weeks[activeWeek][day.id] || [];
     const doneCount = slots.filter(s => s.done).length;
 
     card.innerHTML = `
       <div class="day-header">
-        <h4>${day.title}</h4>
-        <span style="font-size:0.76rem; color:var(--muted);">${doneCount}/${slots.length} hechos</span>
+        <h4>${day.label}</h4>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:0.76rem; color:var(--muted);">${doneCount}/${slots.length} hechos</span>
+          <button class="btn btn-sm" onclick="addDaySlot('${day.id}')">+ Ejercicio</button>
+        </div>
       </div>
     `;
 
     slots.forEach((slot, idx) => {
-      const options = (state.exercises[slot.muscle] || []).map(ex =>
-        `<option value="${ex.replace(/"/g, "&quot;")}" ${ex === slot.exercise ? "selected" : ""}>${ex}</option>`
+      const currentMuscle = muscles.includes(slot.muscle) ? slot.muscle : (muscles[0] || "");
+      const exList = (state.exercises && state.exercises[currentMuscle]) || [];
+      const currentEx = exList.includes(slot.exercise) ? slot.exercise : (exList[0] || "");
+
+      const muscleOptions = muscles.map(m =>
+        `<option value="${m.replace(/"/g, "&quot;")}" ${m === currentMuscle ? "selected" : ""}>${m}</option>`
+      ).join("");
+
+      const exOptions = exList.map(ex =>
+        `<option value="${ex.replace(/"/g, "&quot;")}" ${ex === currentEx ? "selected" : ""}>${ex}</option>`
       ).join("");
 
       const row = document.createElement("div");
       row.className = "slot-row";
       row.innerHTML = `
-        <div class="slot-top">
-          <span class="muscle-tag">${slot.muscle}</span>
-          <select onchange="updateSlot('${day.id}', ${idx}, 'exercise', this.value)">${options}</select>
+        <div class="slot-selectors">
+          <select aria-label="Tipo de músculo" onchange="onSlotMuscleChange('${day.id}', ${idx}, this.value)">${muscleOptions}</select>
+          <select aria-label="Tipo de ejercicio" onchange="updateSlot('${day.id}', ${idx}, 'exercise', this.value)">${exOptions}</select>
+          <button class="slot-remove" onclick="removeDaySlot('${day.id}', ${idx})" title="Quitar fila">×</button>
         </div>
         <div class="slot-metrics">
           <div>
             <label>Series</label>
-            <input type="number" min="1" max="10" value="${slot.sets}" onchange="updateSlot('${day.id}', ${idx}, 'sets', Number(this.value))" />
+            <input type="number" min="0" max="20" placeholder="--" value="${slot.sets ?? ""}" oninput="updateSlot('${day.id}', ${idx}, 'sets', this.value)" />
           </div>
           <div>
             <label>Reps</label>
-            <input type="number" min="1" max="100" value="${slot.reps}" onchange="updateSlot('${day.id}', ${idx}, 'reps', Number(this.value))" />
+            <input type="number" min="0" max="200" placeholder="--" value="${slot.reps ?? ""}" oninput="updateSlot('${day.id}', ${idx}, 'reps', this.value)" />
           </div>
           <div>
             <label>Peso (kg)</label>
-            <input type="number" step="0.5" min="0" value="${slot.weight}" onchange="updateSlot('${day.id}', ${idx}, 'weight', Number(this.value))" />
+            <input type="number" step="0.5" min="0" placeholder="--" value="${slot.weight ?? ""}" oninput="updateSlot('${day.id}', ${idx}, 'weight', this.value)" />
           </div>
           <input type="checkbox" class="check-done" ${slot.done ? "checked" : ""} onchange="updateSlot('${day.id}', ${idx}, 'done', this.checked)" title="Marcar completado" />
         </div>
@@ -1271,9 +1254,38 @@ function renderRoutine() {
   });
 }
 
+function addDaySlot(dayId) {
+  const mData = ensureMonthData(getMonthKey());
+  mData.weeks[activeWeek][dayId].push(createEmptySlot());
+  saveState();
+  renderRoutine();
+}
+
+function removeDaySlot(dayId, idx) {
+  const mData = ensureMonthData(getMonthKey());
+  const list = mData.weeks[activeWeek][dayId];
+  if (list.length <= 1) {
+    list[0] = createEmptySlot();
+  } else {
+    list.splice(idx, 1);
+  }
+  saveState();
+  renderRoutine();
+}
+
+function onSlotMuscleChange(dayId, idx, newMuscle) {
+  const mData = ensureMonthData(getMonthKey());
+  const slot = mData.weeks[activeWeek][dayId][idx];
+  slot.muscle = newMuscle;
+  slot.exercise = getFirstExerciseForMuscle(newMuscle);
+  saveState();
+  renderRoutine();
+}
+
 function updateSlot(dayId, idx, field, val) {
   const mData = ensureMonthData(getMonthKey());
-  mData.weeks[activeWeek][dayId][idx][field] = val;
+  const slot = mData.weeks[activeWeek][dayId][idx];
+  slot[field] = val;
   saveState();
   if (field === "done") renderRoutine();
 }
@@ -1596,7 +1608,7 @@ function exportJSON() {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `rutina-chica-backup-${getMonthKey()}.json`;
+  a.download = `rutina-4d-backup-${getMonthKey()}.json`;
   a.click();
 }
 
@@ -1627,6 +1639,27 @@ function resetAll() {
     renderAll();
   }
 }
+
+window.changeMonth = changeMonth;
+window.switchTab = switchTab;
+window.selectWeek = selectWeek;
+window.copyPreviousWeek = copyPreviousWeek;
+window.addDaySlot = addDaySlot;
+window.removeDaySlot = removeDaySlot;
+window.onSlotMuscleChange = onSlotMuscleChange;
+window.updateSlot = updateSlot;
+window.exportJSON = exportJSON;
+window.importJSON = importJSON;
+window.resetAll = resetAll;
+window.saveProfile = saveProfile;
+window.onBodyInput = onBodyInput;
+window.applyRecommendedCalories = applyRecommendedCalories;
+window.copyPrevMonthBody = copyPrevMonthBody;
+window.openDayModal = openDayModal;
+window.closeModal = closeModal;
+window.saveDayModal = saveDayModal;
+window.addExercise = addExercise;
+window.deleteExercise = deleteExercise;
 
 renderAll();
 </script>
