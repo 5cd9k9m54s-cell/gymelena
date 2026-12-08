@@ -428,6 +428,13 @@
     <button class="btn btn-danger" onclick="resetAll()">Resetear</button>
   </div>
 </header>
+<div id="jsErrorBanner" style="display:none; background:#7f1d1d; color:#fecaca; padding:10px 16px; font-size:0.85rem; border-bottom:1px solid #ef4444;"></div>
+<script>
+window.addEventListener("error", function(ev) {
+  var b = document.getElementById("jsErrorBanner");
+  if (b) { b.style.display = "block"; b.textContent = "Aviso: " + (ev.message || "Error en script"); }
+});
+</script>
 
 <div class="nav-tabs">
   <button class="tab-btn active" data-tab="dashboard" onclick="switchTab('dashboard')">Dashboard Mensual</button>
@@ -833,7 +840,7 @@ function getDefaultState() {
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = readRawStore();
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
@@ -846,11 +853,34 @@ function loadState() {
   return getDefaultState();
 }
 
+let memoryStore = null;
+function readRawStore() {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY);
+  } catch (e) {
+    return memoryStore;
+  }
+}
+function writeRawStore(val) {
+  memoryStore = val;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, val);
+  } catch (e) {}
+}
+function removeRawStore() {
+  memoryStore = null;
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch (e) {}
+}
+
 function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  writeRawStore(JSON.stringify(state));
   const badge = document.getElementById("saveStatus");
-  badge.textContent = "Guardado ✓";
-  setTimeout(() => { badge.textContent = "Autoguardado activo"; }, 1200);
+  if (badge) {
+    badge.textContent = "Guardado ✓";
+    setTimeout(() => { badge.textContent = "Autoguardado activo"; }, 1200);
+  }
 }
 
 function getMonthKey(d = currentDate) {
@@ -1317,7 +1347,7 @@ function drawMuscleChart(muscleSets) {
   canvas.height = 230 * dpr;
   const ctx = canvas.getContext("2d");
   ctx.scale(dpr, dpr);
-  const w = rect.width;
+  const w = rect.width || (canvas.parentElement ? canvas.parentElement.clientWidth - 32 : 420);
   const h = 230;
   ctx.clearRect(0, 0, w, h);
 
@@ -1357,7 +1387,7 @@ function drawBodyChart() {
   canvas.height = 230 * dpr;
   const ctx = canvas.getContext("2d");
   ctx.scale(dpr, dpr);
-  const w = rect.width;
+  const w = rect.width || (canvas.parentElement ? canvas.parentElement.clientWidth - 32 : 420);
   const h = 230;
   ctx.clearRect(0, 0, w, h);
 
@@ -1486,7 +1516,7 @@ function importJSON(e) {
 
 function resetAll() {
   if (confirm("¿Seguro que quieres borrar todos los datos y volver a los valores por defecto?")) {
-    localStorage.removeItem(STORAGE_KEY);
+    removeRawStore();
     state = getDefaultState();
     renderAll();
   }
